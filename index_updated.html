@@ -1,0 +1,182 @@
+
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Mapa Polski — zaktualizowana (punkty i kategorie)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; }
+  #map { height: 88vh; }
+  #topbar { padding:8px 12px; background:#f7f7f7; border-bottom:1px solid #ddd; }
+  .legend { padding:6px; background:white; border:1px solid #ccc; }
+  .legend div { margin:4px 0; }
+  .dot { display:inline-block; width:12px; height:12px; margin-right:6px; vertical-align:middle; border-radius:50%; border:1px solid #999; }
+  a.small { font-size:0.9rem; color:#333; }
+</style>
+</head>
+<body>
+<div id="topbar">
+  <strong>Mapa Polski</strong> — zaktualizowana. Warstwy: zaznacz/odznacz kategorie po prawej (kontrolka).
+  <span style="margin-left:12px" class="small">Kliknij pinezkę, aby zobaczyć nazwę.</span>
+</div>
+<div id="map"></div>
+<div style="padding:8px 12px">
+  <div class="legend"><strong>Legenda kolorów</strong>
+    <div><span class="dot" style="background:red"></span>Miasta</div>
+    <div><span class="dot" style="background:blue"></span>Rzeki</div>
+    <div><span class="dot" style="background:green"></span>Jeziora / Zbiorniki</div>
+    <div><span class="dot" style="background:brown"></span>Góry / Wzniesienia</div>
+    <div><span class="dot" style="background:purple"></span>Krainy / regiony</div>
+  </div>
+  <div style="margin-top:6px"><a class="small" href="#" id="zoomAll">Pokaż wszystkie punkty</a> • <a class="small" href="#" id="downloadCsv">Pobierz listę miejsc jako CSV</a></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  var map = L.map('map').setView([52.0, 19.0], 6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  // Layer groups (overlays) — pozwalają przełączać kategorie
+  var layerMiasta = L.layerGroup().addTo(map);
+  var layerRzeki = L.layerGroup().addTo(map);
+  var layerJeziora = L.layerGroup().addTo(map);
+  var layerGory = L.layerGroup().addTo(map);
+  var layerKrainy = L.layerGroup().addTo(map);
+
+  var overlays = {
+    "Miasta": layerMiasta,
+    "Rzeki": layerRzeki,
+    "Jeziora / Zbiorniki": layerJeziora,
+    "Góry / Wzniesienia": layerGory,
+    "Krainy / Regiony": layerKrainy
+  };
+  L.control.layers(null, overlays, {collapsed:false}).addTo(map);
+
+  function makeIcon(color) {
+    return L.divIcon({className:'my-div-icon', html:'<div style="background:'+color+';width:14px;height:14px;border-radius:50%;border:2px solid white"></div>', iconSize:[18,18], iconAnchor:[9,9]});
+  }
+
+  // Lista miejsc (zaktualizowana) — nazwy i współrzędne
+  var places = [
+    // miasta
+    {name:"Warszawa", lat:52.2297, lon:21.0122, cat:"miasto"},
+    {name:"Kraków", lat:50.0647, lon:19.9450, cat:"miasto"},
+    {name:"Gdańsk", lat:54.3520, lon:18.6466, cat:"miasto"},
+    {name:"Poznań", lat:52.4064, lon:16.9252, cat:"miasto"},
+    {name:"Wrocław", lat:51.1079, lon:17.0385, cat:"miasto"},
+    {name:"Białystok", lat:53.1353, lon:23.1456, cat:"miasto"},
+    {name:"Olsztyn", lat:53.7784, lon:20.4801, cat:"miasto"},
+    {name:"Opole", lat:50.6751, lon:17.9213, cat:"miasto"},
+    {name:"Łódź", lat:51.7592, lon:19.4560, cat:"miasto"},
+    {name:"Rzeszów", lat:50.0412, lon:21.9991, cat:"miasto"},
+    {name:"Bydgoszcz", lat:53.123482, lon:18.008438, cat:"miasto"},
+    {name:"Zielona Góra", lat:51.935619, lon:15.506186, cat:"miasto"},
+    {name:"Włocławek", lat:52.64817, lon:19.06774, cat:"miasto"},
+    {name:"Kielce", lat:50.866077, lon:20.628569, cat:"miasto"},
+    {name:"Lublin", lat:51.246452, lon:22.568445, cat:"miasto"},
+    {name:"Zamość", lat:50.72314, lon:23.25196, cat:"miasto"},
+    {name:"Suwałki", lat:54.11175, lon:22.93087, cat:"miasto"},
+    {name:"Toruń", lat:53.01379, lon:18.59844, cat:"miasto"},
+    {name:"Szczecin", lat:53.428543, lon:14.552812, cat:"miasto"},
+
+    // góry / wzniesienia
+    {name:"Tatry", lat:49.244, lon:19.979, cat:"gory"},
+    {name:"Sudety", lat:50.708, lon:16.35, cat:"gory"},
+    {name:"Beskidy", lat:49.41667, lon:20.25, cat:"gory"},
+    {name:"Bieszczady", lat:49.2, lon:22.6, cat:"gory"},
+    {name:"Pieniny", lat:49.4167, lon:20.3667, cat:"gory"},
+    {name:"Karkonosze", lat:50.78, lon:15.68, cat:"gory"},
+    {name:"Świętokrzyskie (wyż.)", lat:50.9, lon:21.0, cat:"gory"},
+    {name:"Góry Sowie", lat:50.67917, lon:16.48694, cat:"gory"},
+    {name:"Góry Kaczawskie", lat:50.9631, lon:15.8469, cat:"gory"},
+    {name:"Góry Stołowe", lat:50.4667, lon:16.3333, cat:"gory"},
+    {name:"Karpaty (reprezentatywnie)", lat:49.3, lon:21.0, cat:"gory"},
+
+    // rzeki (punkt reprezentatywny, centralny odcinek)
+    {name:"Noteć (środek)", lat:53.1, lon:17.7, cat:"rzeka"},
+    {name:"Warta (środek)", lat:52.4, lon:16.9, cat:"rzeka"},
+    {name:"San (środek)", lat:50.1, lon:22.0, cat:"rzeka"},
+    {name:"Narew (środek)", lat:52.9, lon:22.8, cat:"rzeka"},
+    {name:"Bug (środek)", lat:52.6, lon:23.0, cat:"rzeka"},
+    {name:"Pilica (środek)", lat:51.6, lon:20.4, cat:"rzeka"},
+    {name:"Biebrza (środek)", lat:53.4666, lon:22.6613, cat:"rzeka"},
+    {name:"Bzura (środek)", lat:52.25, lon:19.7, cat:"rzeka"},
+    {name:"Soła (Soła)", lat:49.6, lon:19.2, cat:"rzeka"},
+    {name:"Nysa Kłodzka", lat:50.4, lon:17.0, cat:"rzeka"},
+    {name:"Nysa Łużycka", lat:51.2, lon:14.8, cat:"rzeka"},
+    {name:"Bóbr", lat:51.2, lon:15.6, cat:"rzeka"},
+    {name:"Wieprz (środek)", lat:51.1, lon:22.8, cat:"rzeka"},
+
+    // jeziora / zbiorniki
+    {name:"Hańcza", lat:54.25, lon:22.85, cat:"jezioro"},
+    {name:"Śniardwy", lat:53.75, lon:21.6, cat:"jezioro"},
+    {name:"Mamry", lat:54.1, lon:21.75, cat:"jezioro"},
+    {name:"Wigry", lat:54.05, lon:23.05, cat:"jezioro"},
+    {name:"Gopło", lat:52.6, lon:18.3, cat:"jezioro"},
+    {name:"Łebsko", lat:54.7, lon:17.5, cat:"jezioro"},
+    {name:"Jamno", lat:54.2, lon:16.2, cat:"jezioro"},
+    {name:"Drużno", lat:54.0, lon:19.5, cat:"jezioro"},
+    {name:"Solińskie (zbiornik)", lat:49.37, lon:22.45, cat:"jezioro"},
+    {name:"Włocławskie (zbiornik)", lat:52.6, lon:19.1, cat:"jezioro"},
+    {name:"Dąbie (jezioro)", lat:53.4, lon:14.6, cat:"jezioro"},
+
+    // krainy / regiony
+    {name:"Żuławy Wiślane", lat:54.2, lon:19.0, cat:"kraina"},
+    {name:"Nizina Podlaska", lat:52.6, lon:23.0, cat:"kraina"},
+    {name:"Pojezierze Kaszubskie", lat:54.2, lon:18.2, cat:"kraina"},
+    {name:"Pojezierze Suwalskie", lat:54.1, lon:23.1, cat:"kraina"},
+    {name:"Pojezierze Pomorskie", lat:53.6, lon:16.5, cat:"kraina"},
+    {name:"Nizina Śląska", lat:51.1, lon:17.0, cat:"kraina"},
+    {name:"Nizina Wielkopolska", lat:52.2, lon:17.0, cat:"kraina"},
+    {name:"Kotlina Sandomierska", lat:50.0, lon:22.0, cat:"kraina"},
+    {name:"Niecka Nidziańska", lat:50.5, lon:20.5, cat:"kraina"},
+    {name:"Wyżyna Lubelska", lat:51.2, lon:22.5, cat:"kraina"},
+    {name:"Polesie Lubelskie", lat:51.4, lon:23.0, cat:"kraina"},
+    {name:"Wyżyna Śląska", lat:50.3, lon:19.0, cat:"kraina"},
+    {name:"Mierzeja Wiślana", lat:54.4, lon:19.5, cat:"kraina"},
+    {name:"Kanał Elbląski", lat:53.9, lon:19.6, cat:"kraina"},
+    {name:"Pobrzeże Słowińskie (Wybrzeże Słowińskie)", lat:54.701997, lon:17.304167, cat:"kraina"},
+    {name:"Kujawy (rejon)", lat:52.7, lon:18.55, cat:"kraina"},
+    {name:"Barycz (rejon)", lat:51.09694, lon:16.25417, cat:"kraina"}
+  ];
+
+  // Track all markers (for zoomAll and CSV)
+  var allMarkers = [];
+
+  places.forEach(function(p){
+    var color = "gray";
+    var layer = layerKrainy;
+    if(p.cat=="miasto") { color="red"; layer = layerMiasta; }
+    if(p.cat=="rzeka") { color="blue"; layer = layerRzeki; }
+    if(p.cat=="jezioro") { color="green"; layer = layerJeziora; }
+    if(p.cat=="gory") { color="brown"; layer = layerGory; }
+    if(p.cat=="kraina") { color="purple"; layer = layerKrainy; }
+
+    var m = L.marker([p.lat,p.lon], {icon: makeIcon(color)}).bindPopup('<strong>'+p.name+'</strong><br><em>'+p.cat+'</em>');
+    m.addTo(layer);
+    allMarkers.push(m);
+  });
+
+  document.getElementById('zoomAll').addEventListener('click', function(e){
+    e.preventDefault();
+    var g = L.featureGroup(allMarkers);
+    map.fitBounds(g.getBounds().pad(0.2));
+  });
+
+  document.getElementById('downloadCsv').addEventListener('click', function(e){
+    e.preventDefault();
+    var csv = 'name,lat,lon,category\\n';
+    places.forEach(function(p){ csv += '"'+p.name.replace(/"/g,'""')+'",'+p.lat+','+p.lon+','+p.cat+'\\n'; });
+    var blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a'); a.href = url; a.download = 'miejscowki_polska.csv'; document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  });
+</script>
+</body>
+</html>
